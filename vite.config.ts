@@ -4,10 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
   return {
-    // Relative base ensures assets resolve cleanly when deployed in a GitHub Pages subdirectory
-    base: './',
+    // Base path for GitHub Pages (https://hkm-team.github.io/Calendario-de-Visitas/) in production builds
+    base: command === 'build' ? '/Calendario-de-Visitas/' : '/',
     plugins: [
       react(),
       tailwindcss(),
