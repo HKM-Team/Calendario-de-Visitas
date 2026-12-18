@@ -1,0 +1,216 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Bloqueia todo acesso público e coleções não declaradas por padrão
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // LISTA DE ACESSO PRIVADO (APENAS OS 2 UIDs PERMITIDOS)
+    // Substitua os dois placeholders abaixo pelos UIDs reais do Firebase Auth:
+    //   1) SEU_UID_AQUI
+    //   2) UID_DA_SUA_FILHA_AQUI
+    // =========================================================================
+    function isAllowedFamilyMember() {
+      return request.auth != null
+        && request.auth.uid in [
+          'SEU_UID_AQUI',
+          'UID_DA_SUA_FILHA_AQUI'
+        ];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateKey(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTime(val) {
+      return val is string
+        && val.size() == 5
+        && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll([
+          'daughterName',
+          'fatherLabel',
+          'motherLabel',
+          'patternType',
+          'anchorDate',
+          'anchorParent',
+          'cycleLengthDays',
+          'defaultPickupTime',
+          'defaultDropoffTime',
+          'dayStartHour',
+          'nightStartHour',
+          'weeklyRules',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'daughterName',
+          'fatherLabel',
+          'motherLabel',
+          'patternType',
+          'anchorDate',
+          'anchorParent',
+          'cycleLengthDays',
+          'defaultPickupTime',
+          'defaultDropoffTime',
+          'dayStartHour',
+          'nightStartHour',
+          'weeklyRules',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.daughterName is string
+        && data.daughterName.size() >= 1
+        && data.daughterName.size() <= 80
+        && data.fatherLabel is string
+        && data.fatherLabel.size() >= 1
+        && data.fatherLabel.size() <= 40
+        && data.motherLabel is string
+        && data.motherLabel.size() >= 1
+        && data.motherLabel.size() <= 40
+        && data.patternType in [
+          'weekly_custom',
+          'alternating_weeks',
+          'two_two_three',
+          'alternating_weekends_plus'
+        ]
+        && isValidDateKey(data.anchorDate)
+        && data.anchorParent in ['father', 'mother']
+        && data.cycleLengthDays in [7, 14]
+        && isValidTime(data.defaultPickupTime)
+        && isValidTime(data.defaultDropoffTime)
+        && data.dayStartHour is int
+        && data.dayStartHour >= 4
+        && data.dayStartHour <= 11
+        && data.nightStartHour is int
+        && data.nightStartHour >= 16
+        && data.nightStartHour <= 22
+        && data.weeklyRules is list
+        && data.weeklyRules.size() >= 7
+        && data.weeklyRules.size() <= 14
+        && data.weeklyRules[0] is map
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOverride(data, dateKey) {
+      return data.keys().hasAll([
+          'dateKey',
+          'mode',
+          'segments',
+          'handovers',
+          'shiftDeltaDays',
+          'swapTargetDate',
+          'note',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'dateKey',
+          'mode',
+          'segments',
+          'handovers',
+          'shiftDeltaDays',
+          'swapTargetDate',
+          'note',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && isValidDateKey(data.dateKey)
+        && data.dateKey == dateKey
+        && data.mode in ['custom_day', 'shift_anchor', 'swap']
+        && data.segments is list
+        && data.segments.size() >= 1
+        && data.segments.size() <= 6
+        && data.segments[0] is map
+        && data.handovers is list
+        && data.handovers.size() <= 4
+        && (data.handovers.size() == 0 || data.handovers[0] is map)
+        && data.shiftDeltaDays is int
+        && data.shiftDeltaDays >= -14
+        && data.shiftDeltaDays <= 14
+        && data.swapTargetDate is string
+        && (data.swapTargetDate == '' || isValidDateKey(data.swapTargetDate))
+        && data.note is string
+        && data.note.size() <= 240
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /schedules/{scheduleId} {
+      allow get: if isAllowedFamilyMember() && scheduleId == 'main';
+      allow list: if false;
+      allow create: if isAllowedFamilyMember()
+        && scheduleId == 'main'
+        && isValidSchedule(incoming());
+      allow update: if isAllowedFamilyMember()
+        && scheduleId == 'main'
+        && isValidSchedule(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'daughterName',
+          'fatherLabel',
+          'motherLabel',
+          'patternType',
+          'anchorDate',
+          'anchorParent',
+          'cycleLengthDays',
+          'defaultPickupTime',
+          'defaultDropoffTime',
+          'dayStartHour',
+          'nightStartHour',
+          'weeklyRules',
+          'updatedBy',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /overrides/{dateKey} {
+      allow get: if isAllowedFamilyMember() && isValidDateKey(dateKey);
+      allow list: if isAllowedFamilyMember()
+        && request.query.limit != null
+        && request.query.limit <= 400;
+      allow create: if isAllowedFamilyMember()
+        && isValidDateKey(dateKey)
+        && isValidOverride(incoming(), dateKey);
+      allow update: if isAllowedFamilyMember()
+        && isValidDateKey(dateKey)
+        && isValidOverride(incoming(), dateKey)
+        && incoming().dateKey == existing().dateKey
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'mode',
+          'segments',
+          'handovers',
+          'shiftDeltaDays',
+          'swapTargetDate',
+          'note',
+          'updatedBy',
+          'updatedAt'
+        ]);
+      allow delete: if isAllowedFamilyMember() && isValidDateKey(dateKey);
+    }
+  }
+}

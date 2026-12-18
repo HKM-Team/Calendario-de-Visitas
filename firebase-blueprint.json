@@ -1,0 +1,185 @@
+{
+  "entities": {
+    "CustodySchedule": {
+      "title": "CustodySchedule",
+      "description": "Configuração principal da guarda compartilhada, incluindo padrão recorrente, horários padrão de retirada/entrega e divisões de Dia e Noite.",
+      "type": "object",
+      "properties": {
+        "daughterName": {
+          "type": "string",
+          "description": "Nome da filha exibido no calendário.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fatherLabel": {
+          "type": "string",
+          "description": "Rótulo do responsável principal (ex: Comigo / Pai).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "motherLabel": {
+          "type": "string",
+          "description": "Rótulo do outro responsável (ex: Com a mãe).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "patternType": {
+          "type": "string",
+          "description": "Tipo de esquema recorrente da guarda.",
+          "enum": [
+            "weekly_custom",
+            "alternating_weeks",
+            "two_two_three",
+            "alternating_weekends_plus"
+          ]
+        },
+        "anchorDate": {
+          "type": "string",
+          "description": "Data âncora de início do ciclo (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "anchorParent": {
+          "type": "string",
+          "description": "Responsável inicial na data âncora.",
+          "enum": ["father", "mother"]
+        },
+        "cycleLengthDays": {
+          "type": "integer",
+          "description": "Duração do ciclo recorrente em dias (7 ou 14)."
+        },
+        "defaultPickupTime": {
+          "type": "string",
+          "description": "Horário padrão de retirada (HH:MM).",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "defaultDropoffTime": {
+          "type": "string",
+          "description": "Horário padrão de entrega (HH:MM).",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "dayStartHour": {
+          "type": "integer",
+          "description": "Hora de início do período diurno (ex: 7)."
+        },
+        "nightStartHour": {
+          "type": "integer",
+          "description": "Hora de início do período noturno (ex: 19)."
+        },
+        "weeklyRules": {
+          "type": "array",
+          "description": "Lista de 7 ou 14 regras diárias do ciclo recorrente com divisões de Dia/Noite e horários de troca."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID do usuário autenticado que atualizou a regra.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor da última atualização."
+        }
+      },
+      "required": [
+        "daughterName",
+        "fatherLabel",
+        "motherLabel",
+        "patternType",
+        "anchorDate",
+        "anchorParent",
+        "cycleLengthDays",
+        "defaultPickupTime",
+        "defaultDropoffTime",
+        "dayStartHour",
+        "nightStartHour",
+        "weeklyRules",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "DayOverride": {
+      "title": "DayOverride",
+      "description": "Alteração, exceção, troca compensatória ou ponto de deslocamento do ciclo em uma data específica (YYYY-MM-DD).",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "description": "Data da alteração no formato YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "mode": {
+          "type": "string",
+          "description": "Modo de impacto da alteração sobre o calendário.",
+          "enum": ["custom_day", "shift_anchor", "swap"]
+        },
+        "segments": {
+          "type": "array",
+          "description": "Segmentos contínuos de convivência no dia (0 a 1440 minutos)."
+        },
+        "handovers": {
+          "type": "array",
+          "description": "Lista de retiradas e entregas no dia com horário exato e classificação Dia/Noite."
+        },
+        "shiftDeltaDays": {
+          "type": "integer",
+          "description": "Deslocamento em dias aplicado ao ciclo a partir desta data quando mode = shift_anchor."
+        },
+        "swapTargetDate": {
+          "type": "string",
+          "description": "Data de destino da troca compensatória (YYYY-MM-DD ou vazio).",
+          "maxLength": 10
+        },
+        "note": {
+          "type": "string",
+          "description": "Observação opcional sobre a retirada, entrega ou combinação.",
+          "maxLength": 240
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID do usuário autenticado que registrou a alteração.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor da última atualização."
+        }
+      },
+      "required": [
+        "dateKey",
+        "mode",
+        "segments",
+        "handovers",
+        "shiftDeltaDays",
+        "swapTargetDate",
+        "note",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/schedules/{scheduleId}": {
+      "schema": {
+        "$ref": "#/entities/CustodySchedule"
+      },
+      "description": "Documento de configuração da guarda compartilhada da família (documento principal: schedules/main)."
+    },
+    "/overrides/{dateKey}": {
+      "schema": {
+        "$ref": "#/entities/DayOverride"
+      },
+      "description": "Alterações pontuais, trocas compensatórias e pontos de recálculo automático do ciclo por data (YYYY-MM-DD)."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Convivência — Calendário de Guarda Compartilhada",
+  "description": "Aplicativo privado para organizar a guarda compartilhada com cálculo automático de convivência, divisão em Dia e Noite e horários exatos de retirada e entrega.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
